@@ -35,7 +35,7 @@ val  listaRecordatorios: List<Recordatorio> =listOf(
     ),
     Recordatorio(
         titulo = "pedir uniformes",
-        id = 2,
+        id = 3,
         categoria = Categoria("Trabajo"),
         prioridad = Prioridad.Alta,
         estado = Estado.Pendiente,

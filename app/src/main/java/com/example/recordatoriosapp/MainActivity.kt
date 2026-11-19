@@ -1,19 +1,33 @@
 package com.example.recordatoriosapp
 
+
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.recordatoriosapp.ui.theme.RecordatoriosAppTheme
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+
+
+object Rutas {
+    const val LISTADO = "listado"
+    const val CREACION = "creacion"
+    const val DETALLE = "detalle/{recordatorioId}"
+
+    fun detalleConId(id: Int): String = "detalle/$id"
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,65 +35,83 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             RecordatoriosAppTheme {
-                Scaffold(modifier = Modifier.fillMaxSize(),containerColor = Color(0xFFF3F4F6)) { innerPadding ->
-                    ListaRecordatorios(
-                        recordatorios = listaRecordatorios,
-                        modifier = Modifier.padding(innerPadding)
+                RecordatoriosAppNav()
+            }
+        }
+    }
+}
 
-                    )
+@Composable
+fun RecordatoriosAppNav() {
+    val viewModel: RecordatoriosViewModel = viewModel(
+        factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return RecordatoriosViewModel(RecordatorioRepositoryEnMemoria()) as T
+            }
+        }
+    )
+    val navController = rememberNavController()
+    NavHost(
+        navController = navController,
+        startDestination = Rutas.LISTADO
+    ) {
+        composable(route = Rutas.LISTADO) {
+            val listadoState by viewModel.listadoState.collectAsStateWithLifecycle()
+
+            PantallaListado(
+                state = listadoState,
+                onCrearRecordatorio = {
+                    viewModel.resetearFormulario()
+                    navController.navigate(Rutas.CREACION)
+                },
+                onRecordatorioClick = { id ->
+                    navController.navigate(Rutas.detalleConId(id))
+                },
+                onReintentar = { viewModel.cargarRecordatorios() },
+                onSimularVacio = { viewModel.simularEstadoVacio() },
+                onSimularError = { viewModel.simularEstadoError() }
+            )
+        }
+
+        composable(route = Rutas.CREACION) {
+            val creacionState by viewModel.creacionState.collectAsStateWithLifecycle()
+
+            PantallaCreacion(
+                state = creacionState,
+                onTituloChange = viewModel::onTituloChange,
+                onDescripcionChange = viewModel::onDescripcionChange,
+                onCategoriaSelect = viewModel::onCategoriaSelect,
+                onPrioridadSelect = viewModel::onPrioridadSelect,
+                onGuardar = { simularError -> viewModel.guardarRecordatorio(simularError) },
+                onCancelar = {
+                    viewModel.resetearFormulario()
+                    navController.popBackStack()
+                },
+                onGuardadoExitoso = {
+                    viewModel.resetearFormulario()
+                    navController.popBackStack()
                 }
-            }
+            )
         }
-    }
-}
 
-// 1. Dibuja la lista completa
-@Composable
-fun ListaRecordatorios(recordatorios: List<Recordatorio>, modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp) // Deja espacio entre tarjetas
-    ) {
-        items(recordatorios) { elRecordatorio ->
-            TarjetaRecordatorio(recordatorio = elRecordatorio)
-        }
-    }
-}
+        composable(
+            route = Rutas.DETALLE,
+            arguments = listOf(
+                navArgument("recordatorioId") { type = NavType.IntType }
+            )
+        ) { backStackEntry ->
+            val recordatorioId = backStackEntry.arguments?.getInt("recordatorioId") ?: -1
+            val detalle by viewModel.detalleState.collectAsStateWithLifecycle()
 
-// 2. Dibuja un solo recordatorio
-@Composable
-fun TarjetaRecordatorio(recordatorio: Recordatorio, modifier: Modifier = Modifier) {
-
-    // Leemos el color del Map que creaste. Si no existe, usamos gris.
-    val colorFondo = coloresPorCategoria[recordatorio.categoria] ?: Color.LightGray
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colorFondo),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-
-            Text(text = recordatorio.titulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(text = "Categoría: ${recordatorio.categoria.nombre}")
-
-            // Tu if genial para la descripción opcional
-            if (recordatorio.descripcion != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(text = recordatorio.descripcion)
+            LaunchedEffect(recordatorioId) {
+                viewModel.cargarDetalle(recordatorioId)
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // La forma moderna y sin errores de sacar el texto de la prioridad
-            val prioridadTexto = when(recordatorio.prioridad) {
-                Prioridad.Baja -> "Baja"
-                Prioridad.Media -> "Media"
-                Prioridad.Alta -> "Alta"
-            }
-            Text(text = "Prioridad: $prioridadTexto", style = MaterialTheme.typography.labelLarge)
+            PantallaDetalle(
+                recordatorio = detalle,
+                onVolver = { navController.popBackStack() }
+            )
         }
     }
 }
