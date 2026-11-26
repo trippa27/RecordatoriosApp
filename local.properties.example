@@ -1,0 +1,3 @@
+# Copiar este archivo como local.properties (sin subir secretos al repositorio)
+# URL base del servicio REST de recordatorios (debe terminar con "/")
+API_BASE_URL=https://jsonplaceholder.typicode.com/

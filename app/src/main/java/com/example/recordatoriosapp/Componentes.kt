@@ -1,18 +1,28 @@
 package com.example.recordatoriosapp
 
-
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-// Funciones auxiliares para reutilizar los textos en Listado, Detalle y Formulario
 fun textoPrioridad(prioridad: Prioridad): String = when (prioridad) {
     Prioridad.Baja -> "Baja"
     Prioridad.Media -> "Media"
@@ -25,56 +35,151 @@ fun textoEstado(estado: Estado): String = when (estado) {
     Estado.Vencido -> "Vencido"
 }
 
-// 1. Componente reutilizable para representar cada recordatorio
+fun formatearFecha(timestamp: Long): String {
+    val formato = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+    return formato.format(Date(timestamp))
+}
+
+@Composable
+fun BadgeEstadoSync(
+    estadoSync: EstadoSync,
+    modifier: Modifier = Modifier
+) {
+    val (icono, colorFondo, colorTexto) = when (estadoSync) {
+        EstadoSync.SINCRONIZADO -> Triple(
+            Icons.Default.CheckCircle,
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer
+        )
+        EstadoSync.PENDIENTE -> Triple(
+            Icons.Default.Info,
+            MaterialTheme.colorScheme.tertiaryContainer,
+            MaterialTheme.colorScheme.onTertiaryContainer
+        )
+        EstadoSync.ERROR -> Triple(
+            Icons.Default.Warning,
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer
+        )
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = colorFondo
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icono,
+                contentDescription = estadoSync.etiqueta,
+                tint = colorTexto,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = estadoSync.etiqueta,
+                style = MaterialTheme.typography.labelSmall,
+                color = colorTexto
+            )
+        }
+    }
+}
+
 @Composable
 fun TarjetaRecordatorio(
     recordatorio: Recordatorio,
     onClick: () -> Unit,
+    onAlternarCompletado: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorFondo = coloresPorCategoria[recordatorio.categoria] ?: Color.LightGray
+    val colorCategoria = coloresPorCategoria[recordatorio.categoria] ?: MaterialTheme.colorScheme.primary
+    val completado = recordatorio.estado == Estado.Completado
 
-    Card(
+    ElevatedCard(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = colorFondo),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = recordatorio.titulo,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Categoría: ${recordatorio.categoria.nombre}",
-                style = MaterialTheme.typography.bodyMedium
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Prioridad: ${textoPrioridad(recordatorio.prioridad)}",
-                    style = MaterialTheme.typography.labelLarge
+                Checkbox(
+                    checked = completado,
+                    onCheckedChange = { onAlternarCompletado() }
                 )
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = recordatorio.titulo,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textDecoration = if (completado) TextDecoration.LineThrough else TextDecoration.None
+                    )
+                    Text(
+                        text = formatearFecha(recordatorio.fechaCreacion),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                BadgeEstadoSync(estadoSync = recordatorio.estadoSync)
+            }
+
+            if (!recordatorio.descripcion.isNullOrBlank()) {
                 Text(
-                    text = "Estado: ${textoEstado(recordatorio.estado)}",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+                    text = recordatorio.descripcion,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 12.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(colorCategoria)
+                    )
+                    Text(
+                        text = recordatorio.categoria.nombre,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+
+                Text(
+                    text = "Prioridad: ${textoPrioridad(recordatorio.prioridad)} · ${textoEstado(recordatorio.estado)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
     }
 }
 
-// 2. Componente reutilizable para comunicar Carga, Vacío o Error
 @Composable
 fun VistaEstado(
     mensaje: String,
@@ -97,26 +202,21 @@ fun VistaEstado(
             if (cargando) {
                 CircularProgressIndicator()
             }
-
             if (titulo != null) {
                 Text(
                     text = titulo,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
+                    fontWeight = FontWeight.Bold
                 )
             }
-
             Text(
                 text = mensaje,
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center
+                style = MaterialTheme.typography.bodyLarge
             )
-
             if (textoAccion != null && onAccion != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Button(onClick = onAccion) {
-                    Text(text = textoAccion)
+                    Text(textoAccion)
                 }
             }
         }

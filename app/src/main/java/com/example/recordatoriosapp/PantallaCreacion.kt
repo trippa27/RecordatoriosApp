@@ -1,10 +1,11 @@
 package com.example.recordatoriosapp
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,7 +15,6 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-// 1. Componente controlado para campos de texto con validación accesible
 @Composable
 fun CampoTextoValidado(
     valor: String,
@@ -68,8 +68,6 @@ fun CampoTextoValidado(
     )
 }
 
-// 2. Componente controlado para seleccionar Categoría o Prioridad
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> SelectorOpciones(
     etiqueta: String,
@@ -91,7 +89,9 @@ fun <T> SelectorOpciones(
         )
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             opciones.forEach { opcion ->
@@ -115,7 +115,6 @@ fun <T> SelectorOpciones(
     }
 }
 
-// 3. Pantalla de Creación conectada por estado inmutable y lambdas
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaCreacion(
@@ -124,14 +123,11 @@ fun PantallaCreacion(
     onDescripcionChange: (String) -> Unit,
     onCategoriaSelect: (Categoria) -> Unit,
     onPrioridadSelect: (Prioridad) -> Unit,
-    onGuardar: (simularError: Boolean) -> Unit,
+    onGuardar: () -> Unit,
     onCancelar: () -> Unit,
     onGuardadoExitoso: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var simularErrorGuardado by remember { mutableStateOf(false) }
-
-    // Apenas el ViewModel confirme el guardado, avisamos a la navegación para volver al listado
     LaunchedEffect(state.guardadoExitoso) {
         if (state.guardadoExitoso) {
             onGuardadoExitoso()
@@ -142,11 +138,13 @@ fun PantallaCreacion(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Nuevo recordatorio") },
+                title = {
+                    Text(if (state.esEdicion) "Editar recordatorio" else "Nuevo recordatorio")
+                },
                 navigationIcon = {
                     IconButton(onClick = onCancelar, enabled = !state.enviando) {
                         Icon(
-                            imageVector = Icons.Default.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver"
                         )
                     }
@@ -203,22 +201,6 @@ fun PantallaCreacion(
                 habilitado = !state.enviando
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Simular error al guardar",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Switch(
-                    checked = simularErrorGuardado,
-                    onCheckedChange = { simularErrorGuardado = it },
-                    enabled = !state.enviando
-                )
-            }
-
             if (state.errorGuardado != null) {
                 Card(
                     colors = CardDefaults.cardColors(
@@ -262,7 +244,7 @@ fun PantallaCreacion(
                 }
 
                 Button(
-                    onClick = { onGuardar(simularErrorGuardado) },
+                    onClick = onGuardar,
                     enabled = state.esFormularioValido,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -275,7 +257,7 @@ fun PantallaCreacion(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Guardando...")
                     } else {
-                        Text("Guardar")
+                        Text(if (state.esEdicion) "Guardar cambios" else "Guardar")
                     }
                 }
             }
